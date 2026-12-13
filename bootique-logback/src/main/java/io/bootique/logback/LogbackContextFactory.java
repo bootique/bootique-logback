@@ -42,6 +42,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -77,9 +78,10 @@ public class LogbackContextFactory {
 
     public Logger createRootLogger() {
 
-        LoggerContext context = shutdownManager.onShutdown(
-                createLogbackContext(),
-                LoggerContext::stop);
+        // Not registering the context for shutdown. It is a JVM-wide singleton created and started by SLF4J, not
+        // by Bootique. Stopping it would affect all other runtimes in the JVM, and once stopped, its "stop()" becomes
+        // a noop, so later runtimes would never flush their appenders. Instead, we only stop the appenders we created.
+        LoggerContext context = createLogbackContext();
 
         rerouteJUL();
 
@@ -113,6 +115,22 @@ public class LogbackContextFactory {
         // do not pass anonymous appenders to the child logger, only use them with the root logger
         loggers.forEach((name, lf) -> lf.configLogger(context.getLogger(name), namedAppenders, Collections.emptyList()));
         rootLoggerFactory.configLogger(context.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME), namedAppenders, anonAppenders);
+
+        List<Appender<ILoggingEvent>> createdAppenders = new ArrayList<>(namedAppenders.values());
+        createdAppenders.addAll(anonAppenders);
+        shutdownManager.onShutdown(createdAppenders, as -> stopAppenders(context, as));
+    }
+
+    /**
+     * Detaches the appenders created by this factory from all the loggers and stops them. Stopping async appenders
+     * flushes their queues.
+     */
+    protected void stopAppenders(LoggerContext context, List<Appender<ILoggingEvent>> appenders) {
+        for (Logger l : context.getLoggerList()) {
+            appenders.forEach(l::detachAppender);
+        }
+
+        appenders.forEach(Appender::stop);
     }
 
     private Map<String, Appender<ILoggingEvent>> createNamedAppenders(LoggerContext context) {

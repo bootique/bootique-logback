@@ -1,3 +1,7 @@
+## 4.0-M8
+
+* #80 Runtime shutdown stops the JVM-wide Logback context, later runtimes lose async log events
+
 ## 4.0-M7
 
 * #79 Upgrade SLF4J to 2.0.20

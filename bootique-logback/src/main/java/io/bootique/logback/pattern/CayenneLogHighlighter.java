@@ -46,16 +46,21 @@ final class CayenneLogHighlighter {
     // labels that may follow the " | " separator between the SQL and the rest of the statement line
     private static final String[] TAIL_START_LABELS = {"bind:", "selected:", "updated:", "time_ms:"};
 
+    // first words of SQL statements that Cayenne may log without the " | ..." part
+    private static final Set<String> STATEMENT_START = Set.of(
+            "ALTER", "CALL", "CREATE", "DELETE", "DROP", "INSERT", "MERGE", "SELECT", "TRUNCATE", "UPDATE", "VALUES",
+            "WITH");
+
     private static final Set<String> KEYWORDS = Set.of(
-            "ADD", "ALL", "ALTER", "AND", "ANY", "AS", "ASC", "BETWEEN", "BY", "CALL", "CASCADE", "CASE", "CAST",
-            "CHECK", "COLUMN", "CONSTRAINT", "CREATE", "CROSS", "CURRENT_DATE", "CURRENT_TIME", "CURRENT_TIMESTAMP",
-            "DEFAULT", "DELETE", "DESC", "DISTINCT", "DROP", "ELSE", "END", "ESCAPE", "EXCEPT", "EXISTS", "FALSE",
-            "FETCH", "FIRST", "FOR", "FOREIGN", "FROM", "FULL", "GROUP", "HAVING", "ILIKE", "IN", "INDEX", "INNER",
-            "INSERT", "INTERSECT", "INTO", "IS", "JOIN", "KEY", "LEFT", "LIKE", "LIMIT", "LOCKED", "MERGE", "NATURAL",
-            "NEXT", "NOT", "NOWAIT", "NULL", "NULLS", "OFFSET", "ON", "ONLY", "OR", "ORDER", "OUTER", "OVER",
-            "PARTITION", "PRIMARY", "RECURSIVE", "REFERENCES", "RETURNING", "RIGHT", "ROW", "ROWS", "SELECT",
-            "SEQUENCE", "SET", "SHARE", "SKIP", "TABLE", "THEN", "TRUE", "TRUNCATE", "UNION", "UNIQUE", "UPDATE",
-            "USING", "VALUES", "VIEW", "WHEN", "WHERE", "WITH");
+            "ADD", "ALL", "ALTER", "AND", "ANY", "AS", "ASC", "BETWEEN", "BIGINT", "BY", "CALL", "CASCADE", "CASE",
+            "CAST", "CHAR", "CHECK", "COLUMN", "CONSTRAINT", "CREATE", "CROSS", "DEFAULT", "DELETE", "DESC",
+            "DISTINCT", "DROP", "ELSE", "END", "ESCAPE", "EXCEPT", "EXISTS", "FALSE", "FETCH", "FIRST", "FOR",
+            "FOREIGN", "FROM", "FULL", "GROUP", "HAVING", "ILIKE", "IN", "INDEX", "INNER", "INSERT", "INTEGER",
+            "INTERSECT", "INTO", "IS", "JOIN", "KEY", "LEFT", "LIKE", "LIMIT", "LOCKED", "MERGE", "NATURAL", "NEXT",
+            "NOT", "NOWAIT", "NULL", "NULLS", "OFFSET", "ON", "ONLY", "OR", "ORDER", "OUTER", "OVER", "PARTITION",
+            "PRIMARY", "RECURSIVE", "REFERENCES", "RETURNING", "RIGHT", "ROW", "ROWS", "SELECT", "SEQUENCE", "SET",
+            "SHARE", "SKIP", "TABLE", "THEN", "TRUE", "TRUNCATE", "UNION", "UNIQUE", "UPDATE", "USING", "VALUES",
+            "VARCHAR", "VIEW", "WHEN", "WHERE", "WITH");
 
     private CayenneLogHighlighter() {
     }
@@ -77,6 +82,14 @@ final class CayenneLogHighlighter {
 
         int split = findTailSeparator(message);
         if (split < 0) {
+
+            // raw SQL logged as is, e.g. schema generation or PK sequence lookups
+            if (startsWithStatement(message)) {
+                StringBuilder out = new StringBuilder(message.length() + 64);
+                appendSql(out, message, message.length());
+                return out.toString();
+            }
+
             return message;
         }
 
@@ -85,6 +98,16 @@ final class CayenneLogHighlighter {
         out.append(FAINT).append(" |").append(RESET);
         appendTail(out, message, split + 2, false);
         return out.toString();
+    }
+
+    private static boolean startsWithStatement(String s) {
+        int i = 0;
+        while (i < s.length() && Character.isWhitespace(s.charAt(i))) {
+            i++;
+        }
+
+        int end = endOfIdentifier(s, i, s.length());
+        return end > i && STATEMENT_START.contains(s.substring(i, end).toUpperCase(Locale.ROOT));
     }
 
     /**

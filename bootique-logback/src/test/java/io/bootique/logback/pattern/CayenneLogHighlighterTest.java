@@ -124,11 +124,35 @@ public class CayenneLogHighlighterTest {
         assertEquals(in, strip(out));
     }
 
+    @Test
+    public void rawSql() {
+        String in = "CREATE SEQUENCE PK_T1 AS BIGINT START WITH 200 INCREMENT BY 20 NO MAXVALUE NO CYCLE";
+        String out = highlight(in);
+
+        assertEquals(in, strip(out));
+        assertContains(out, s(KEYWORD, "CREATE") + " " + s(KEYWORD, "SEQUENCE") + " PK_T1");
+        assertContains(out, s(NUMBER, "200"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "VALUES (NEXT VALUE FOR PK_T1)",
+            "VALUES (NEXT VALUE FOR \"PK_TABLE1\")",
+            "CREATE TABLE \"table1\" (\"id\" INTEGER  NOT NULL, \"name\" VARCHAR (200), PRIMARY KEY (\"id\"))",
+            "CREATE TABLE db_entity (id BIGINT  NOT NULL, PRIMARY KEY (id))",
+            "  select 1",
+    })
+    public void rawSql_TextIsPreserved(String in) {
+        String out = highlight(in);
+        assertNotEquals(in, out);
+        assertEquals(in, strip(out));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "",
             "some custom message",
-            "SELECT without the separator",
+            "Selected 5 rows from the cache",
             "a | b",
             "tx started later",
     })

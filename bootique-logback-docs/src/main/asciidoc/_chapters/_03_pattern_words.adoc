@@ -84,3 +84,22 @@ messages). Each such replacement is logged at `INFO` level on startup.
 `%upper(%m)%n` prints a literal `%n`. Separate the two with a space or some other text: `%upper(%m) %n`.
 * If a pattern uses a word whose module is not on the classpath, Logback outputs `%PARSER_ERROR[word]` in place of
 the whole expression. The cause is only reported with `log.debugLogback: true`.
+
+=== Colored Cayenne SQL Logs
+
+`bootique-logback` includes a `%cayenne(..)` word that colors Cayenne SQL logs on the console, making them easier to
+read. SQL keywords, `?` parameters and bound values stand out. Bindings, row counts and timing are dimmed. If a query
+fails, its error message is shown in red. To use it, wrap `%m` in the console appender's `logFormat`:
+
+[source,yaml]
+----
+log:
+  appenders:
+    - type: console
+      logFormat: '%-5p [%d{ISO8601,UTC}] %thread %c{20}: %cayenne(%m) %n%rEx'
+----
+
+* Only Cayenne SQL logs are colored. Messages from other loggers are printed as usual.
+* Supports Cayenne 5.0 and 6.0.
+* Use it in console appenders only. In a file appender or in the shared `log.logFormat`, the color codes would end up
+in log files and log collectors.

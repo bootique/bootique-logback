@@ -26,6 +26,7 @@ import io.bootique.ModuleCrate;
 import io.bootique.config.ConfigurationFactory;
 import io.bootique.di.Binder;
 import io.bootique.di.Provides;
+import io.bootique.logback.pattern.CayenneConverter;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -59,7 +60,9 @@ public class LogbackModule implements BQModule {
 
     @Override
     public void configure(Binder binder) {
-        LogbackModule.extend(binder).initAllExtensions();
+        LogbackModule.extend(binder)
+                .initAllExtensions()
+                .addConverter("cayenne", CayenneConverter::new);
 
         // Binding a dummy class to trigger eager init of Logback as
         // @Provides below can not be invoked eagerly..

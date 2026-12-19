@@ -2,6 +2,7 @@
 
 * #80 Runtime shutdown stops the JVM-wide Logback context, later runtimes lose async log events
 * #81 Let modules contribute custom Logback pattern words
+* #82 %cayenne(..) pattern word to color Cayenne SQL logs on the console
 
 ## 4.0-M7
 

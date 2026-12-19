@@ -20,6 +20,7 @@
 package io.bootique.logback;
 
 import ch.qos.logback.classic.Logger;
+import ch.qos.logback.core.pattern.DynamicConverter;
 import io.bootique.BQModule;
 import io.bootique.ModuleCrate;
 import io.bootique.config.ConfigurationFactory;
@@ -29,9 +30,24 @@ import io.bootique.di.Provides;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
+import java.util.Map;
+import java.util.function.Supplier;
+
 public class LogbackModule implements BQModule {
 
     private static final String CONFIG_PREFIX = "log";
+
+    /**
+     * Returns an instance of {@link LogbackModuleExtender} used by downstream modules to load custom extensions of
+     * the Logback integration. Should be invoked from a downstream Module's "configure" method.
+     *
+     * @param binder DI binder passed to the Module that invokes this method.
+     * @return an instance of {@link LogbackModuleExtender} that can be used to load Logback custom extensions.
+     * @since 4.0
+     */
+    public static LogbackModuleExtender extend(Binder binder) {
+        return new LogbackModuleExtender(binder);
+    }
 
     @Override
     public ModuleCrate crate() {
@@ -43,6 +59,8 @@ public class LogbackModule implements BQModule {
 
     @Override
     public void configure(Binder binder) {
+        LogbackModule.extend(binder).initAllExtensions();
+
         // Binding a dummy class to trigger eager init of Logback as
         // @Provides below can not be invoked eagerly..
         binder.bind(LogInitTrigger.class).initOnStartup();
@@ -50,10 +68,11 @@ public class LogbackModule implements BQModule {
 
     @Singleton
     @Provides
-    Logger provideRootLogger(ConfigurationFactory configFactory) {
+    @SuppressWarnings("rawtypes")
+    Logger provideRootLogger(ConfigurationFactory configFactory, Map<String, Supplier<DynamicConverter>> converters) {
         return configFactory
                 .config(LogbackContextFactory.class, CONFIG_PREFIX)
-                .createRootLogger();
+                .createRootLogger(converters);
     }
 
     static class LogInitTrigger {

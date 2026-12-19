@@ -19,9 +19,11 @@
 package io.bootique.logback.unit;
 
 import ch.qos.logback.classic.Logger;
+import io.bootique.BQModule;
 import io.bootique.BQRuntime;
 import io.bootique.junit.BQTestFactory;
 import io.bootique.junit.BQTestScope;
+import io.bootique.junit.TestRuntumeBuilder;
 import io.bootique.junit.scope.BQBeforeScopeCallback;
 import io.bootique.logback.LogbackModule;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -64,25 +66,28 @@ public class LogTester implements BQBeforeScopeCallback {
         assertTrue(logDirFile.mkdirs());
     }
 
-    public String run(String appConfig, String logFile, Consumer<Logger> logger) {
-        Map<String, String> logs = run(appConfig, logger);
+    public String run(String appConfig, String logFile, Consumer<Logger> logger, BQModule... modules) {
+        Map<String, String> logs = run(appConfig, logger, modules);
         assertTrue(logs.containsKey(logFile), () -> "No log file " + appConfig);
         return logs.get(logFile);
     }
 
-    public Map<String, String> run(String appConfig, Consumer<Logger> logger) {
+    public Map<String, String> run(String appConfig, Consumer<Logger> logger, BQModule... modules) {
         try {
-            return doRun(appConfig, logger);
+            return doRun(appConfig, logger, modules);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
 
-    private Map<String, String> doRun(String appConfig, Consumer<Logger> logger) throws IOException, InterruptedException {
+    private Map<String, String> doRun(String appConfig, Consumer<Logger> logger, BQModule... modules) throws IOException, InterruptedException {
 
-        BQRuntime app = testFactory.app("-c", appConfig)
-                .module(LogbackModule.class)
-                .createRuntime();
+        TestRuntumeBuilder builder = testFactory.app("-c", appConfig).module(LogbackModule.class);
+        for (BQModule m : modules) {
+            builder.module(m);
+        }
+
+        BQRuntime app = builder.createRuntime();
 
         logger.accept(app.getInstance(Logger.class));
 

@@ -1,0 +1,86 @@
+// Licensed to ObjectStyle LLC under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ObjectStyle LLC licenses
+// this file to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+== Custom Pattern Words
+
+Logback pattern words (`%m`, `%c{20}`, `%highlight(..)`, etc.) are implemented by converters. A module can contribute
+its own words via `LogbackModule` extender. Contributed words can be used in any `logFormat`: the shared
+`log.logFormat`, `log.appenders[].logFormat` or `log.appenders[].layout.logFormat`.
+
+A converter must be created anew for each occurrence of a word in a pattern, so a word is registered with a
+_supplier_ of converters, not a converter instance. A standalone word (`%word`) extends `ClassicConverter`:
+
+[source,java]
+----
+public class ThreadIdConverter extends ClassicConverter {
+
+    @Override
+    public String convert(ILoggingEvent event) {
+        return String.valueOf(Thread.currentThread().threadId());
+    }
+}
+----
+
+A wrapping word (`%word(..)`) extends `CompositeConverter` and transforms the output of the nested pattern:
+
+[source,java]
+----
+public class UpperConverter extends CompositeConverter<ILoggingEvent> {
+
+    @Override
+    protected String transform(ILoggingEvent event, String in) {
+        return in.toUpperCase();
+    }
+}
+----
+
+Both kinds can read options passed as `%word{a, b}` via `getOptionList()`. Register the words in your module:
+
+[source,java]
+----
+@Override
+public void configure(Binder binder) {
+    LogbackModule.extend(binder)
+            .addConverter("tid", ThreadIdConverter::new)
+            .addConverter("upper", UpperConverter::new);
+}
+----
+
+If converters need dependencies from DI, register a `Supplier` class instead. It is created by Bootique DI and can
+inject whatever it needs. Its `get()` method must still return a new converter on every call:
+
+[source,java]
+----
+LogbackModule.extend(binder).addConverter("mask", MaskingConverterSupplier.class);
+----
+
+And then use them in the config:
+
+[source,yaml]
+----
+log:
+  logFormat: '%-5p [%d{ISO8601,UTC}] [%tid] %c{20}: %upper(%m) %n%rEx'
+----
+
+A few things to keep in mind:
+
+* A contributed word may replace one of Logback's built-in words (e.g. register `m` to mask secrets in all log
+messages). Each such replacement is logged at `INFO` level on startup.
+* Logback doesn't recognize a word placed right after the closing parenthesis of a wrapping word. E.g.
+`%upper(%m)%n` prints a literal `%n`. Separate the two with a space or some other text: `%upper(%m) %n`.
+* If a pattern uses a word whose module is not on the classpath, Logback outputs `%PARSER_ERROR[word]` in place of
+the whole expression. The cause is only reported with `log.debugLogback: true`.

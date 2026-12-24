@@ -1,0 +1,63 @@
+// Licensed to ObjectStyle LLC under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ObjectStyle LLC licenses
+// this file to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+== Colored Logs
+
+`bootique-logback` can add ANSI colors to log messages, making them easier to read on the console. It has no knowledge
+of any specific log format. Instead, modules provide converters for the logs they know about. E.g.
+`bootique-cayenne50` comes with a converter for Cayenne SQL logs. The colors are off by default. To turn them on, set
+`ansi` to `true` for the console appender. There's no need to change its `logFormat`:
+
+[source,yaml]
+----
+log:
+  appenders:
+    - type: console
+      ansi: true
+----
+
+To color your own logs, implement `ANSIConverter`. It is called for the messages of all loggers, so check the logger
+name first, and return the messages you don't want to color unchanged:
+
+[source,java]
+----
+public class MyConverter implements ANSIConverter {
+
+    @Override
+    public String convert(String loggerName, String message) {
+        return "my.logger".equals(loggerName)
+                ? message.replace("ERROR", "\u001b[31mERROR\u001b[0m")
+                : message;
+    }
+}
+----
+
+And register it in your module. This API is a part of the Bootique core, so the module doesn't need to depend on
+`bootique-logback`:
+
+[source,java]
+----
+b -> BQCoreModule.extend(b).addANSIConverter(MyConverter.class)
+----
+
+* If there are multiple converters, they are applied one after another, in no particular order.
+* Converters must be thread-safe.
+* Only the message itself (`%m`, `%msg` or `%message`) is colored. If it is padded or truncated (e.g. `%.20m`), it is
+printed without colors.
+* `ansi` is only available in the console appender, and only works with the pattern layout. Other layouts (JSON, HTML,
+XML) ignore it.
+* If the console output is sent to a log collector, the color codes will end up there as well.

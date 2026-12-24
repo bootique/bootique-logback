@@ -21,12 +21,9 @@ package io.bootique.logback;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
-import ch.qos.logback.classic.PatternLayout;
 import ch.qos.logback.classic.jul.LevelChangePropagator;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.Appender;
-import ch.qos.logback.core.CoreConstants;
-import ch.qos.logback.core.pattern.DynamicConverter;
 import ch.qos.logback.core.status.OnConsoleStatusListener;
 import ch.qos.logback.core.util.StatusListenerConfigHelper;
 import io.bootique.annotation.BQConfig;
@@ -48,8 +45,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
-import java.util.function.Supplier;
 
 @BQConfig
 public class LogbackContextFactory {
@@ -82,18 +77,6 @@ public class LogbackContextFactory {
     }
 
     public Logger createRootLogger() {
-        return createRootLogger(Map.of());
-    }
-
-    /**
-     * Creates and configures the root logger, registering the provided custom pattern conversion words with the
-     * Logback context.
-     *
-     * @param converters custom conversion words mapped to suppliers of their converters
-     * @since 4.0
-     */
-    @SuppressWarnings("rawtypes")
-    public Logger createRootLogger(Map<String, Supplier<DynamicConverter>> converters) {
 
         // Not registering the context for shutdown. It is a JVM-wide singleton created and started by SLF4J, not
         // by Bootique. Stopping it would affect all other runtimes in the JVM, and once stopped, its "stop()" becomes
@@ -104,29 +87,18 @@ public class LogbackContextFactory {
 
         if (!useLogbackConfig) {
             Map<String, LoggerFactory> loggers = mergeLevels();
-            configLogbackContext(context, loggers, converters);
+            configLogbackContext(context, loggers);
         }
 
         return context.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
     }
 
-    /**
-     * @since 4.0
-     */
-    @SuppressWarnings("rawtypes")
-    protected void configLogbackContext(
-            LoggerContext context,
-            Map<String, LoggerFactory> loggers,
-            Map<String, Supplier<DynamicConverter>> converters) {
-
+    protected void configLogbackContext(LoggerContext context, Map<String, LoggerFactory> loggers) {
         context.reset();
 
         if (debugLogback) {
             StatusListenerConfigHelper.addOnConsoleListenerInstance(context, new OnConsoleStatusListener());
         }
-
-        // must be done after "reset()" (that clears the registry), and before any layouts are created
-        registerConverters(context, converters);
 
         LevelChangePropagator propagator = new LevelChangePropagator();
         propagator.setContext(context);
@@ -134,7 +106,8 @@ public class LogbackContextFactory {
         context.addListener(propagator);
 
         if (appenders.isEmpty()) {
-            setAppenders(Collections.singletonList(new ConsoleAppenderFactory()));
+            // "ansi" is off by default, so no need for the real ANSI converters
+            setAppenders(Collections.singletonList(new ConsoleAppenderFactory(Set::of)));
         }
 
         Map<String, Appender<ILoggingEvent>> namedAppenders = createNamedAppenders(context);
@@ -147,43 +120,6 @@ public class LogbackContextFactory {
         List<Appender<ILoggingEvent>> createdAppenders = new ArrayList<>(namedAppenders.values());
         createdAppenders.addAll(anonAppenders);
         shutdownManager.onShutdown(createdAppenders, as -> stopAppenders(context, as));
-
-        // the loggers are configured now, so the message will go to the app appenders
-        reportOverriddenConverters(context, converters);
-    }
-
-    /**
-     * Registers custom pattern conversion words in the context object store, where Logback pattern layouts look
-     * them up. The context registry takes precedence over the Logback built-in words.
-     *
-     * @since 4.0
-     */
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    protected void registerConverters(LoggerContext context, Map<String, Supplier<DynamicConverter>> converters) {
-        if (converters.isEmpty()) {
-            return;
-        }
-
-        Map<String, Supplier<DynamicConverter>> registry =
-                (Map<String, Supplier<DynamicConverter>>) context.getObject(CoreConstants.PATTERN_RULE_REGISTRY_FOR_SUPPLIERS);
-
-        if (registry == null) {
-            registry = new HashMap<>();
-            context.putObject(CoreConstants.PATTERN_RULE_REGISTRY_FOR_SUPPLIERS, registry);
-        }
-
-        registry.putAll(converters);
-    }
-
-    @SuppressWarnings("rawtypes")
-    private void reportOverriddenConverters(LoggerContext context, Map<String, Supplier<DynamicConverter>> converters) {
-        Set<String> overridden = new TreeSet<>(converters.keySet());
-        overridden.retainAll(PatternLayout.DEFAULT_CONVERTER_SUPPLIER_MAP.keySet());
-
-        if (!overridden.isEmpty()) {
-            Logger logger = context.getLogger(LogbackContextFactory.class);
-            overridden.forEach(w -> logger.info("Logback built-in pattern word '%{}' is replaced by a custom converter", w));
-        }
     }
 
     /**

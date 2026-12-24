@@ -13,8 +13,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 log:
   appenders:
+    - type: console
+      logFormat: '%c: %m%n'
+      ansi: true
     - type: file
-      file: "target/logs/converters-override.log"
-      logFormat: '%c{0}: %m%n'
+      file: "target/logs/plain.log"
+      logFormat: '%c: %m%n'

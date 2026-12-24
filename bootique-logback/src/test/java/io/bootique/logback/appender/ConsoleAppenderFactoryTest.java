@@ -25,6 +25,8 @@ import ch.qos.logback.core.ConsoleAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class ConsoleAppenderFactoryTest {
@@ -38,7 +40,7 @@ public class ConsoleAppenderFactoryTest {
 
     @Test
     public void createConsoleAppenderTarget_Default() {
-        ConsoleAppenderFactory factory = new ConsoleAppenderFactory();
+        ConsoleAppenderFactory factory = new ConsoleAppenderFactory(Set::of);
         ConsoleAppender<ILoggingEvent> appender = factory.createConsoleAppender(mockContext, "%c{20}: %m%n");
 
         assertEquals(ch.qos.logback.core.joran.spi.ConsoleTarget.SystemOut.getName(), appender.getTarget());
@@ -46,7 +48,7 @@ public class ConsoleAppenderFactoryTest {
 
     @Test
     public void createConsoleAppenderTarget_Stderr() {
-        ConsoleAppenderFactory factory = new ConsoleAppenderFactory();
+        ConsoleAppenderFactory factory = new ConsoleAppenderFactory(Set::of);
         factory.setTarget(ConsoleTarget.stderr);
         ConsoleAppender<ILoggingEvent> appender = factory.createConsoleAppender(mockContext, "%c{20}: %m%n");
 
@@ -55,7 +57,7 @@ public class ConsoleAppenderFactoryTest {
 
     @Test
     public void createConsoleAppenderTarget_Stdout() {
-        ConsoleAppenderFactory factory = new ConsoleAppenderFactory();
+        ConsoleAppenderFactory factory = new ConsoleAppenderFactory(Set::of);
         factory.setTarget(ConsoleTarget.stdout);
         ConsoleAppender<ILoggingEvent> appender = factory.createConsoleAppender(mockContext, "%c{20}: %m%n");
 

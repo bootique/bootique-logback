@@ -13,19 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 log:
-  logFormat: '%upper(%m) %tag{a, b}%n'
   appenders:
-    - type: file
-      file: "target/logs/converters-shared.log"
-    - type: file
-      file: "target/logs/converters-appender.log"
-      logFormat: '%tag %upper(%c{1}): %m%n'
-    - type: file
-      file: "target/logs/converters-layout.log"
-      layout:
-        type: pattern
-        logFormat: '%upper(%tag{z}) %m%n'
-    - type: file
-      file: "target/logs/converters-plain.log"
-      logFormat: '%c: %m%n'
+    - type: console
+      logFormat: '%msg|%message|%.2m%n'
+      ansi: true

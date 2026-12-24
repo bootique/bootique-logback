@@ -16,6 +16,5 @@
 
 log:
   appenders:
-    - type: file
-      file: "target/logs/cayenne.log"
-      logFormat: '%c: %cayenne(%m) %n'
+    - type: console
+      logFormat: '%c: %m%n'
